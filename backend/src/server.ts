@@ -14,7 +14,9 @@ import customerRoutes from './routes/customer.routes';
 import orderRoutes from './routes/order.routes';
 import inventoryRoutes from './routes/inventory.routes';
 import paymentRoutes from './routes/payment.routes';
-
+import adminRoutes from './routes/admin.routes';
+import shopRoutes from './routes/shop.routes';
+import reportsRoutes from './routes/reports.routes';
 dotenv.config();
 
 const app = express();
@@ -51,3 +53,9 @@ app.listen(PORT, async () => {
     console.log(`ShopFlow POS TypeScript Backend đang chạy tại http://localhost:${PORT}`);
     await new AuthService().ensureDefaultUsers();
 });
+
+
+app.use('/api/admin', adminRoutes);
+app.use('/api/shop', shopRoutes);
+
+app.use('/api/reports', reportsRoutes);
