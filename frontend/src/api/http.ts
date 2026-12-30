@@ -1,7 +1,7 @@
 const API_BASE = '/api';
 const AUTH_KEY = 'shopflow_auth_v1';
 
-export type UserRole = 'admin' | 'staff' | 'customer';
+export type UserRole = 'admin' | 'manager' | 'staff' | 'customer';
 
 export interface AuthUser {
   id: string;

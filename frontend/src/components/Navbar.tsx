@@ -1,7 +1,7 @@
 import React from 'react';
 import { AuthUser, UserRole } from '../api/http';
 
-export type TabKey = 'pos' | 'products' | 'customers' | 'orders';
+export type TabKey = 'pos' | 'products' | 'customers' | 'orders' | 'shop' | 'reports' | 'users';
 
 interface NavbarProps {
   activeTab: TabKey;
@@ -13,15 +13,19 @@ interface NavbarProps {
 
 const ROLE_LABELS: Record<UserRole, { label: string; color: string }> = {
   admin: { label: 'Admin', color: 'bg-indigo-100 text-indigo-700' },
+  manager: { label: 'Quản lý', color: 'bg-sky-100 text-sky-700' },
   staff: { label: 'Nhân viên', color: 'bg-amber-100 text-amber-700' },
   customer: { label: 'Khách hàng', color: 'bg-emerald-100 text-emerald-700' }
 };
 
 const TABS: Array<{ key: TabKey; label: string; roles: UserRole[] }> = [
-  { key: 'pos', label: 'Bán hàng (POS)', roles: ['admin', 'staff'] },
-  { key: 'products', label: 'Mặt hàng & Kho', roles: ['admin', 'staff', 'customer'] },
-  { key: 'customers', label: 'Khách hàng', roles: ['admin', 'staff'] },
-  { key: 'orders', label: 'Đơn hàng', roles: ['admin', 'staff'] }
+  { key: 'shop', label: 'Mua hàng', roles: ['customer'] },
+  { key: 'pos', label: 'Bán hàng (POS)', roles: ['admin', 'manager', 'staff'] },
+  { key: 'products', label: 'Mặt hàng & Kho', roles: ['admin', 'manager', 'staff'] },
+  { key: 'customers', label: 'Khách hàng', roles: ['admin', 'manager', 'staff'] },
+  { key: 'orders', label: 'Đơn hàng', roles: ['admin', 'manager', 'staff'] },
+  { key: 'reports', label: 'Báo cáo', roles: ['admin', 'manager'] },
+  { key: 'users', label: 'Nhân viên', roles: ['admin', 'manager'] }
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, onLogout }) => {

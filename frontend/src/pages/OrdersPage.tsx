@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest, formatVND } from '../api/http';
+import { printInvoice } from '../api/invoice';
 
 interface Order {
   id: string;
@@ -41,7 +42,8 @@ export const OrdersPage: React.FC = () => {
                 <td className="p-3">{o.customerName}</td>
                 <td className="p-3">{o.paymentMethod}</td>
                 <td className="p-3 text-right font-bold">{formatVND(o.total)}</td>
-                <td className="p-3 text-center">{o.status}</td>
+                <td className="p-3 text-center">{o.status}
+                  <button className="ml-3 text-indigo-600" onClick={() => printInvoice(o.id).catch((e) => setError(e.message))}>In HĐ</button></td>
               </tr>
             ))}
           </tbody>

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AuthSession, getSession, setSession } from './api/http';
 import { Navbar, TabKey } from './components/Navbar';
-import { LoginPage } from './pages/LoginPage';
+import { LoginPage } from './pages/loginpage';
+import { ShopPage } from './pages/ShopPage';
+import { UsersPage } from './pages/UsersPage';
+import { ReportsPage } from './pages/reportspage';
 import { PosPage } from './pages/PosPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { CustomersPage } from './pages/CustomersPage';
@@ -21,7 +24,7 @@ export default function App() {
 
   useEffect(() => {
     if (session?.user.role === 'customer') {
-      setTab('products');
+      setTab('shop');
     } else if (session) {
       setTab('pos');
     }
@@ -47,7 +50,10 @@ export default function App() {
       />
       <main className="max-w-6xl w-full mx-auto p-6 flex-1">
         {tab === 'pos' && session.user.role !== 'customer' && <PosPage />}
-        {tab === 'products' && <ProductsPage />}
+        {tab === 'shop' && <ShopPage />}
+        {tab === 'products' && session.user.role !== 'customer' && <ProductsPage />}
+        {tab === 'reports' && ['admin', 'manager'].includes(session.user.role) && <ReportsPage />}
+        {tab === 'users' && ['admin', 'manager'].includes(session.user.role) && <UsersPage />}
         {tab === 'customers' && session.user.role !== 'customer' && <CustomersPage />}
         {tab === 'orders' && session.user.role !== 'customer' && <OrdersPage />}
       </main>

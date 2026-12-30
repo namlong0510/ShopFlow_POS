@@ -25,6 +25,21 @@ interface Movement {
   createdAt: string;
 }
 
+const ProductSales: React.FC = () => {
+  const [rows, setRows] = useState<Array<{ id: string; name: string; sold: number; revenue: number }>>([]);
+  useEffect(() => { apiRequest<typeof rows>('/reports/product-sales').then(setRows).catch(() => {}); }, []);
+  return (
+    <div className="grid md:grid-cols-2 gap-4 mb-4">
+      {[['Bán nhiều nhất', rows.slice(0, 5)], ['Bán ít nhất', rows.slice(-5).reverse()]].map(([title, list]: any) => (
+        <div key={title} className="bg-white border rounded-2xl p-4 text-sm">
+          <h3 className="font-bold mb-2">{title}</h3>
+          {list.map((r: any) => <p key={r.id} className="flex justify-between"><span>{r.name}</span><span>{r.sold} · {formatVND(r.revenue)}</span></p>)}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const ReportsPage: React.FC = () => {
   const [report, setReport] = useState<ProfitReport | null>(null);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -63,6 +78,7 @@ export const ReportsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      <ProductSales />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Báo cáo doanh thu & lợi nhuận</h2>

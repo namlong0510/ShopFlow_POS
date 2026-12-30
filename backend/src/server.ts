@@ -44,6 +44,10 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/payments', paymentRoutes);
 
+app.use('/api/admin', adminRoutes);
+app.use('/api/shop', shopRoutes);
+app.use('/api/reports', reportsRoutes);
+
 // Error handlers
 app.use(notFoundHandler);
 app.use(errorHandler);
@@ -55,7 +59,3 @@ app.listen(PORT, async () => {
 });
 
 
-app.use('/api/admin', adminRoutes);
-app.use('/api/shop', shopRoutes);
-
-app.use('/api/reports', reportsRoutes);

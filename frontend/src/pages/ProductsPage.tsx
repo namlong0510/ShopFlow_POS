@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest, formatVND } from '../api/http';
+import { apiRequest, formatVND, getSession } from '../api/http';
 
 interface Product {
   id: string;
@@ -7,6 +7,7 @@ interface Product {
   name: string;
   category: string;
   price: number;
+  cost: number;
   stock: number;
   unit: string;
 }
@@ -15,6 +16,18 @@ export const ProductsPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+
+  const canEdit = ['admin', 'manager'].includes(getSession()?.user.role || '');
+  const [form, setForm] = useState<any>(null);
+  const run = async (path: string, method: string, body?: object) => {
+    try {
+      await apiRequest(path, { method, body: body && JSON.stringify(body) });
+      setForm(null);
+      await load(search);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
 
   const load = async (q = '') => {
     try {
@@ -41,6 +54,22 @@ export const ProductsPage: React.FC = () => {
           className="px-3.5 py-2 border border-slate-300 rounded-xl text-sm w-64"
         />
       </div>
+      {canEdit && !form && (
+        <button className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm"
+          onClick={() => setForm({ sku: '', name: '', category: 'Khác', cost: 0, price: 0, stock: 0, unit: 'Cái' })}>+ Thêm mặt hàng</button>
+      )}
+      {form && (
+        <div className="flex flex-wrap gap-2 items-end">
+          {Object.entries({ sku: 'SKU', name: 'Tên', category: 'Danh mục', cost: 'Giá vốn', price: 'Giá bán', stock: 'Tồn', unit: 'Đơn vị' }).map(([k, label]) => (
+            <label key={k} className="text-xs">{label}
+              <input className="block border rounded-lg px-2 py-1 w-32" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+            </label>
+          ))}
+          <button className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm"
+            onClick={() => run(form.id ? `/products/${form.id}` : '/products', form.id ? 'PUT' : 'POST', form)}>Lưu</button>
+          <button className="text-sm" onClick={() => setForm(null)}>Hủy</button>
+        </div>
+      )}
       {error && <p className="text-sm text-rose-600">Lỗi API: {error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
@@ -65,6 +94,12 @@ export const ProductsPage: React.FC = () => {
                     {p.stock} {p.unit}
                   </span>
                 </td>
+                {canEdit && (
+                  <td className="p-3 whitespace-nowrap">
+                    <button className="text-indigo-600 mr-3" onClick={() => setForm({ ...p })}>Sửa</button>
+                    <button className="text-rose-600" onClick={() => window.confirm(`Xóa ${p.name}?`) && run(`/products/${p.id}`, 'DELETE')}>Xóa</button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

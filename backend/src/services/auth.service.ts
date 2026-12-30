@@ -93,6 +93,7 @@ export class AuthService {
             }
             const defaults = [
                 { id: 'u_admin', username: 'admin', password: process.env.DEFAULT_ADMIN_PASS || 'admin123', fullName: 'Quản trị viên', role: 'admin', customerId: null },
+                { id: 'u_manager', username: 'quanly', password: process.env.DEFAULT_MANAGER_PASS || 'quanly123', fullName: 'Quản lý cửa hàng', role: 'manager', customerId: null },
                 { id: 'u_staff', username: 'staff', password: process.env.DEFAULT_STAFF_PASS || 'staff123', fullName: 'Nhân viên thu ngân', role: 'staff', customerId: null },
                 { id: 'u_cust1', username: 'khach1', password: process.env.DEFAULT_CUSTOMER_PASS || 'khach123', fullName: 'Nguyễn Minh Anh', role: 'customer', customerId: 'c1' }
             ];

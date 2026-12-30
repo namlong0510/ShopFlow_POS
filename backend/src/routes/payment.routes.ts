@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler';
-import { requireRoles } from '../middlewares/auth.middleware';
+import { requireDbPermission } from '../middlewares/permission.middleware';
 import * as controller from '../controllers/payment.controller';
 
 const router = Router();
 
-router.post('/', requireRoles('admin', 'staff'), asyncHandler(controller.processPayment));
+router.post('/', requireDbPermission('payments:write'), asyncHandler(controller.processPayment));
 
 export default router;

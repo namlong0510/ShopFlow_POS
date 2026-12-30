@@ -9,6 +9,7 @@ import { Router, Request, Response } from 'express';
 import { getDbPool, sql } from '../config/database';
 import { requireDbPermission } from '../middlewares/permission.middleware';
 import { asyncHandler } from '../utils/async-handler';
+import { hashPassword } from '../utils/auth.utils';
 import { AppError } from '../utils/app-error';
 
 const router = Router();
@@ -39,41 +40,43 @@ router.get(
     })
 );
 
-// Danh sách tài khoản người dùng & vai trò (chỉ admin)
-router.get(
-    '/users',
-    requireDbPermission('server:admin'),
-    asyncHandler(async (_req: Request, res: Response) => {
-        const pool = await getDbPool();
-        const result = await pool.request().query(`
-            SELECT id, username, full_name AS fullName, role_code AS role,
-                   customer_id AS customerId, is_active AS isActive, created_at AS createdAt
-            FROM dbo.Users
-            ORDER BY created_at DESC
-        `);
-        res.json({ success: true, data: result.recordset });
-    })
-);
+// Admin quản lý mọi tài khoản; quản lý chỉ quản lý nhân viên
+router.get('/users', requireDbPermission('users:manage'), asyncHandler(async (req, res) => {
+    const pool = await getDbPool();
+    const r = await pool.request().input('All', sql.Bit, req.user!.role === 'admin' ? 1 : 0).query(`
+        SELECT id, username, full_name AS fullName, role_code AS role, is_active AS isActive
+        FROM dbo.Users WHERE @All = 1 OR role_code = 'staff' ORDER BY created_at DESC`);
+    res.json({ success: true, data: r.recordset });
+}));
 
-// Đổi vai trò hoặc khóa/mở tài khoản (chỉ admin)
-router.patch(
-    '/users/:id/role',
-    requireDbPermission('server:admin'),
-    asyncHandler(async (req: Request, res: Response) => {
-        const role = String(req.body?.role || '').trim();
-        const isActive = req.body?.isActive !== undefined ? Boolean(req.body.isActive) : true;
-        if (!['admin', 'staff', 'customer'].includes(role)) {
-            throw new AppError(400, 'Vai trò không hợp lệ (chỉ chấp nhận: admin, staff, customer)');
-        }
-        const pool = await getDbPool();
-        await pool.request()
-            .input('Id', sql.NVarChar(50), req.params.id)
-            .input('Role', sql.NVarChar(30), role)
-            .input('Active', sql.Bit, isActive ? 1 : 0)
-            .query('UPDATE dbo.Users SET role_code = @Role, is_active = @Active WHERE id = @Id');
-        res.json({ success: true, data: { id: req.params.id, role, isActive } });
-    })
-);
+router.post('/users', requireDbPermission('users:manage'), asyncHandler(async (req, res) => {
+    const { username, password, fullName } = req.body || {};
+    if (!username || !password || !fullName) throw new AppError(400, 'Thiếu thông tin nhân viên');
+    const pool = await getDbPool();
+    await pool.request()
+        .input('Id', sql.NVarChar(50), 'u' + Date.now())
+        .input('U', sql.NVarChar(80), String(username).trim())
+        .input('P', sql.NVarChar(255), hashPassword(String(password)))
+        .input('N', sql.NVarChar(150), String(fullName).trim())
+        .query("INSERT INTO dbo.Users (id, username, password_hash, full_name, role_code) VALUES (@Id, @U, @P, @N, 'staff')");
+    res.status(201).json({ success: true });
+}));
+
+router.patch('/users/:id/role', requireDbPermission('users:manage'), asyncHandler(async (req, res) => {
+    const role = String(req.body?.role || '');
+    if (!['admin', 'manager', 'staff', 'customer'].includes(role)) throw new AppError(400, 'Vai trò không hợp lệ');
+    const isAdmin = req.user!.role === 'admin';
+    if (req.params.id === req.user!.id || (!isAdmin && role !== 'staff')) throw new AppError(403, 'Không được phép');
+    const pool = await getDbPool();
+    const r = await pool.request()
+        .input('Id', sql.NVarChar(50), req.params.id)
+        .input('Role', sql.NVarChar(30), role)
+        .input('Active', sql.Bit, req.body?.isActive === false ? 0 : 1)
+        .input('All', sql.Bit, isAdmin ? 1 : 0)
+        .query("UPDATE dbo.Users SET role_code = @Role, is_active = @Active WHERE id = @Id AND (@All = 1 OR role_code = 'staff')");
+    if (!r.rowsAffected[0]) throw new AppError(403, 'Không được phép sửa tài khoản này');
+    res.json({ success: true });
+}));
 
 // Nạp nhanh 1 mặt hàng hàng loạt (Admin import dữ liệu)
 router.post(

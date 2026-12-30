@@ -106,4 +106,18 @@ router.get(
     })
 );
 
+// Bán nhiều -> ít (gồm cả hàng chưa bán được)
+router.get('/product-sales', requireDbPermission('reports:read'), asyncHandler(async (_req, res) => {
+    const pool = await getDbPool();
+    const r = await pool.request().query(`
+        SELECT p.id, p.name, ISNULL(SUM(x.qty), 0) AS sold, ISNULL(SUM(x.qty * x.unit_price), 0) AS revenue
+        FROM dbo.Products p
+        LEFT JOIN (SELECT i.product_id, i.qty, i.unit_price FROM dbo.OrderItems i
+                   JOIN dbo.Orders o ON o.id = i.order_id WHERE o.status = N'Hoàn thành') x ON x.product_id = p.id
+        WHERE p.is_active = 1
+        GROUP BY p.id, p.name
+        ORDER BY sold DESC, p.name`);
+    res.json({ success: true, data: r.recordset });
+}));
+
 export default router;

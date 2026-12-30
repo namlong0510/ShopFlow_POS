@@ -22,7 +22,7 @@ router.get(
             .input('Search', sql.NVarChar(200), String(req.query.search || ''))
             .input('Category', sql.NVarChar(100), String(req.query.category || ''))
             .execute('dbo.sp_GetProducts');
-        res.json({ success: true, data: result.recordset });
+        res.json({ success: true, data: result.recordset.map(({ cost, stock, ...p }: any) => ({ ...p, inStock: stock > 0 })) });
     })
 );
 

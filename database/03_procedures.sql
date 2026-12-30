@@ -1,8 +1,14 @@
+-- ============================================================================
+-- SHOPFLOW POS - STORED PROCEDURES (BẢN TƯƠNG THÍCH MỌI PHIÊN BẢN SQL SERVER)
+-- Thay CREATE OR ALTER bằng DROP PROCEDURE IF EXISTS + CREATE PROCEDURE
+-- ============================================================================
 USE ShopFlowPOS;
 GO
 
 -- PRODUCTS
-CREATE OR ALTER PROCEDURE dbo.sp_GetProducts
+DROP PROCEDURE IF EXISTS dbo.sp_GetProducts;
+GO
+CREATE PROCEDURE dbo.sp_GetProducts
     @Search NVARCHAR(200) = NULL,
     @Category NVARCHAR(100) = NULL
 AS
@@ -19,7 +25,9 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_UpsertProduct
+DROP PROCEDURE IF EXISTS dbo.sp_UpsertProduct;
+GO
+CREATE PROCEDURE dbo.sp_UpsertProduct
     @Id NVARCHAR(50), @Sku NVARCHAR(50), @Name NVARCHAR(200), @CategoryName NVARCHAR(100),
     @Cost DECIMAL(18,2), @Price DECIMAL(18,2), @Stock INT,
     @Unit NVARCHAR(50) = N'Cái', @ColorIdx INT = 0, @Icon NVARCHAR(50) = N'package'
@@ -48,7 +56,9 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_UpdateProductStock
+DROP PROCEDURE IF EXISTS dbo.sp_UpdateProductStock;
+GO
+CREATE PROCEDURE dbo.sp_UpdateProductStock
     @Id NVARCHAR(50), @Delta INT
 AS
 BEGIN
@@ -62,7 +72,9 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_DeleteProduct
+DROP PROCEDURE IF EXISTS dbo.sp_DeleteProduct;
+GO
+CREATE PROCEDURE dbo.sp_DeleteProduct
     @Id NVARCHAR(50)
 AS
 BEGIN
@@ -72,7 +84,9 @@ END
 GO
 
 -- CUSTOMERS
-CREATE OR ALTER PROCEDURE dbo.sp_GetCustomers
+DROP PROCEDURE IF EXISTS dbo.sp_GetCustomers;
+GO
+CREATE PROCEDURE dbo.sp_GetCustomers
     @Search NVARCHAR(200) = NULL
 AS
 BEGIN
@@ -84,7 +98,9 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_UpsertCustomer
+DROP PROCEDURE IF EXISTS dbo.sp_UpsertCustomer;
+GO
+CREATE PROCEDURE dbo.sp_UpsertCustomer
     @Id NVARCHAR(50), @Name NVARCHAR(150), @Phone NVARCHAR(30), @Address NVARCHAR(255) = NULL
 AS
 BEGIN
@@ -100,7 +116,9 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_DeleteCustomer
+DROP PROCEDURE IF EXISTS dbo.sp_DeleteCustomer;
+GO
+CREATE PROCEDURE dbo.sp_DeleteCustomer
     @Id NVARCHAR(50)
 AS
 BEGIN
