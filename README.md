@@ -23,7 +23,7 @@ Backend tự động khởi tạo 4 tài khoản mẫu khi chạy lần đầu (
 | **Quản lý** (`manager`) | `quanly` | `quanly123` | Quản lý nhân viên (`staff`), thêm/sửa/xóa mặt hàng & danh mục, điều chỉnh kho, xem báo cáo doanh thu, xuất CSV, xem mặt hàng bán nhiều nhất / ít nhất |
 | **Admin** (`admin`) | `admin` | `admin123` | Toàn quyền chỉnh sửa thông tin (cả khách hàng, mặt hàng, kho, đơn hàng, báo cáo) và tab **Hệ thống** (giám sát server & phân quyền tài khoản) |
 
-> **Lưu ý:** Sau khi chạy tạo database, nhớ chạy `database/08_fix_permissions.sql` để SQL Server nạp đủ quyền (bao gồm `server:admin`, `customers:read`, `reports:read`, ...) cho cả 4 vai trò.
+> **Lưu ý:** Sau khi chạy tạo database, chạy `database/08_fix_permissions.sql` để SQL Server nạp đủ quyền (bao gồm `server:admin`, `customers:read`, `reports:read`, ...) cho cả 4 vai trò.
 
 ## Hướng dẫn chạy local
 
@@ -99,4 +99,4 @@ npm run build
 npx wrangler pages deploy dist --project-name=shopflow-pos --branch=main
 ```
 
-*(Backend sử dụng Express + `mssql` nên cần chạy trên Node.js server/VPS/cloud hoặc mở cổng tạm bằng `cloudflared tunnel --url http://localhost:8080` khi demo.)*
+*(Backend sử dụng Express + `mssql` nên cần chạy trên Node.js server/VPS/cloud hoặc mở cổng tạm bằng `cloudflared tunnel --url http://localhost:8080` .)*
