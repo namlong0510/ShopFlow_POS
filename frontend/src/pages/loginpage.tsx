@@ -90,7 +90,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin / staff / khach1"
+              placeholder="admin / quanly / staff / khach1"
               className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -158,13 +158,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
         {/* Quick-fill demo accounts */}
         <div className="border-t pt-4 space-y-2">
           <p className="text-[11px] text-center font-semibold text-slate-400 uppercase">Chọn nhanh tài khoản mẫu</p>
-          <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-semibold">
             <button
               type="button"
               onClick={() => quickFill('admin', 'admin123')}
               className="py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
             >
               Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => quickFill('quanly', 'quanly123')}
+              className="py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200"
+            >
+              Quản lý
             </button>
             <button
               type="button"

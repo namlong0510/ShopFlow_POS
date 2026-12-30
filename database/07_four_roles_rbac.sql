@@ -75,6 +75,7 @@ USING (VALUES
     -- Báo cáo & Quản trị hệ thống website
     (N'reports:read',       N'Xem báo cáo doanh thu / bán hàng'),
     (N'system:admin',       N'Quản trị hệ thống website & server'),
+    (N'server:admin',       N'Xem trạng thái server & thống kê DB'),
     (N'users:manage',       N'Tạo / khóa / phân quyền tài khoản'),
     (N'settings:write',     N'Cấu hình thông tin website / cửa hàng'),
     (N'data:import',        N'Nạp dữ liệu hệ thống'),
@@ -129,6 +130,7 @@ VALUES
 
     -- ADMIN: Quản trị hệ thống website (toàn quyền hệ thống)
     (N'admin', N'system:admin'),
+    (N'admin', N'server:admin'),
     (N'admin', N'users:manage'),
     (N'admin', N'settings:write'),
     (N'admin', N'data:import'),

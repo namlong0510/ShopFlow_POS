@@ -1,7 +1,7 @@
 import React from 'react';
 import { AuthUser, UserRole } from '../api/http';
 
-export type TabKey = 'pos' | 'products' | 'customers' | 'orders' | 'shop' | 'reports' | 'users';
+export type TabKey = 'products' | 'customers' | 'orders' | 'shop' | 'reports' | 'users' | 'audit';
 
 interface NavbarProps {
   activeTab: TabKey;
@@ -20,12 +20,12 @@ const ROLE_LABELS: Record<UserRole, { label: string; color: string }> = {
 
 const TABS: Array<{ key: TabKey; label: string; roles: UserRole[] }> = [
   { key: 'shop', label: 'Mua hàng', roles: ['customer'] },
-  { key: 'pos', label: 'Bán hàng (POS)', roles: ['admin', 'manager', 'staff'] },
   { key: 'products', label: 'Mặt hàng & Kho', roles: ['admin', 'manager', 'staff'] },
   { key: 'customers', label: 'Khách hàng', roles: ['admin', 'manager', 'staff'] },
   { key: 'orders', label: 'Đơn hàng', roles: ['admin', 'manager', 'staff'] },
   { key: 'reports', label: 'Báo cáo', roles: ['admin', 'manager'] },
-  { key: 'users', label: 'Nhân viên', roles: ['admin', 'manager'] }
+  { key: 'users', label: 'Nhân viên', roles: ['admin', 'manager'] },
+  { key: 'audit', label: 'Hệ thống', roles: ['admin'] }
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, onLogout }) => {

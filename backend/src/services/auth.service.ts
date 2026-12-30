@@ -115,7 +115,7 @@ export class AuthService {
                         `);
                 }
             }
-            console.log('Đã kiểm tra tài khoản mặc định: admin / staff / khach1');
+            console.log('Đã kiểm tra tài khoản mặc định: admin / quanly / staff / khach1');
         } catch (err: any) {
             console.warn('Chưa tạo được tài khoản mặc định:', err.message);
         }
