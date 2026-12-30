@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AuthSession, getSession, setSession } from './api/http';
+import { API_BASE, AuthSession, getSession, setSession } from './api/http';
 import { Navbar, TabKey } from './components/Navbar';
 import { LoginPage } from './pages/loginpage';
 import { ShopPage } from './pages/ShopPage';
@@ -16,7 +16,7 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState('đang kiểm tra...');
 
   useEffect(() => {
-    fetch('/api/health')
+    fetch(`${API_BASE}/health`)
       .then((r) => r.json())
       .then((d) => setApiStatus(d.status === 'ok' ? 'Đã kết nối' : 'Lỗi DB'))
       .catch(() => setApiStatus('Chưa bật API'));

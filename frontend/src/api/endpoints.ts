@@ -1,4 +1,4 @@
-import { apiRequest, AuthSession, AuthUser, getSession, UserRole } from './http';
+import { API_BASE, apiRequest, AuthSession, AuthUser, getSession, UserRole } from './http';
 
 /**
  * Danh sách tập trung toàn bộ đường dẫn REST API của Backend (relative tới `/api`).
@@ -211,7 +211,7 @@ export const api = {
     productSales: () => apiRequest<Array<{ id: string; name: string; sold: number; revenue: number }>>(API_ENDPOINTS.reports.productSales),
     downloadOrdersCsv: async () => {
       const token = getSession()?.token || '';
-      const res = await fetch(`/api${API_ENDPOINTS.reports.ordersCsv}`, {
+      const res = await fetch(`${API_BASE}${API_ENDPOINTS.reports.ordersCsv}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Không có quyền xuất báo cáo (HTTP ${res.status})`);

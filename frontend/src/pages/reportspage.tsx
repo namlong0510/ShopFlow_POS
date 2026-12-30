@@ -3,7 +3,7 @@
  * Đặt vào: C:\Users\Hi\OneDrive\shopflos-pos-fullstack\frontend\src\pages\ReportsPage.tsx
  * ========================================================================== */
 import React, { useEffect, useState } from 'react';
-import { apiRequest, formatVND, getSession } from '../api/http';
+import { API_BASE, apiRequest, formatVND, getSession } from '../api/http';
 
 interface ProfitReport {
   completedOrders: number;
@@ -60,7 +60,7 @@ export const ReportsPage: React.FC = () => {
   const downloadCSV = async () => {
     try {
       const token = getSession()?.token || '';
-      const res = await fetch('/api/reports/orders-csv', {
+      const res = await fetch(`${API_BASE}/reports/orders-csv`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Không có quyền xuất báo cáo (HTTP ${res.status})`);
