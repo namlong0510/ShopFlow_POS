@@ -99,4 +99,4 @@ npm run build
 npx wrangler pages deploy dist --project-name=shopflow-pos --branch=main
 ```
 
-*(Backend sử dụng Express + `mssql` nên cần chạy trên Node.js server/VPS/cloud hoặc mở cổng tạm bằng `cloudflared tunnel --url http://localhost:8080` .)*
+*(Backend sử dụng Express + `mssql` nên cần chạy trên Node.js server/VPS/cloud hoặc mở cổng tạm bằng `cloudflared tunnel --url "http://localhost:8080"` .)*
