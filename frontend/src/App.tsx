@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { API_BASE, AuthSession, getSession, setSession } from './api/http';
+import { API_BASE, apiRequest, AuthSession, AuthUser, getSession, hasPermission, setSession } from './api/http';
 import { Navbar, TabKey } from './components/Navbar';
 import { LoginPage } from './pages/loginpage';
 import { ShopPage } from './pages/ShopPage';
@@ -22,17 +22,54 @@ export default function App() {
       .catch(() => setApiStatus('Chưa bật API'));
   }, []);
 
+  // Listen for 401 session expiry from apiRequest
   useEffect(() => {
-    if (session?.user.role === 'customer') {
+    const onExpired = () => {
+      setSession(null);
+      setAuthSession(null);
+    };
+    window.addEventListener('shopflow:auth-expired', onExpired);
+    return () => window.removeEventListener('shopflow:auth-expired', onExpired);
+  }, []);
+
+  // Refresh live user role & permissions from /api/auth/me on session mount
+  useEffect(() => {
+    if (!session?.token) return;
+    let active = true;
+    apiRequest<{ user: AuthUser; permissions: string[] }>('/auth/me')
+      .then((data) => {
+        if (!active) return;
+        const updated: AuthSession = {
+          token: session.token,
+          user: data.user,
+          permissions: data.permissions || []
+        };
+        setSession(updated);
+        setAuthSession(updated);
+      })
+      .catch(() => {
+        // 401 is handled automatically by the auth-expired event
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.token]);
+
+  useEffect(() => {
+    if (!session) return;
+    const perms = session.permissions || [];
+    if (perms.includes('orders:create:self') && !perms.includes('inventory:read')) {
       setTab('shop');
-    } else if (session) {
+    } else if (perms.includes('inventory:read')) {
       setTab('products');
     }
-  }, [session?.user.role]);
+  }, [session?.user.id, session?.user.role]);
 
   if (!session) {
     return <LoginPage onSuccess={(s) => setAuthSession(s)} />;
   }
+
+  const permissions = session.permissions || [];
 
   const handleLogout = () => {
     setSession(null);
@@ -46,16 +83,17 @@ export default function App() {
         onChangeTab={setTab}
         apiStatus={apiStatus}
         user={session.user}
+        permissions={permissions}
         onLogout={handleLogout}
       />
       <main className="max-w-6xl w-full mx-auto p-6 flex-1">
-        {tab === 'shop' && <ShopPage />}
-        {tab === 'products' && session.user.role !== 'customer' && <ProductsPage />}
-        {tab === 'reports' && ['admin', 'manager'].includes(session.user.role) && <ReportsPage />}
-        {tab === 'users' && ['admin', 'manager'].includes(session.user.role) && <UsersPage />}
-        {tab === 'customers' && session.user.role !== 'customer' && <CustomersPage />}
-        {tab === 'orders' && session.user.role !== 'customer' && <OrdersPage />}
-        {tab === 'audit' && session.user.role === 'admin' && <AdminAuditPage />}
+        {tab === 'shop' && hasPermission(session, 'orders:create:self') && <ShopPage />}
+        {tab === 'products' && hasPermission(session, 'inventory:read') && <ProductsPage />}
+        {tab === 'reports' && hasPermission(session, 'reports:read') && <ReportsPage />}
+        {tab === 'users' && hasPermission(session, 'users:read') && <UsersPage />}
+        {tab === 'customers' && hasPermission(session, 'customers:read') && <CustomersPage />}
+        {tab === 'orders' && hasPermission(session, 'orders:read') && <OrdersPage />}
+        {tab === 'audit' && hasPermission(session, 'audit:read') && <AdminAuditPage />}
       </main>
     </div>
   );

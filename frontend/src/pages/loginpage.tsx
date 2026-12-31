@@ -7,18 +7,18 @@ interface LoginPageProps {
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const quickFill = (u: string, p: string) => {
+  const quickFill = (u: string) => {
     setMode('login');
     setUsername(u);
-    setPassword(p);
+    setPassword('');
     setError('');
   };
 
@@ -88,9 +88,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
             <label className="block text-xs font-semibold text-slate-600 mb-1">Tên đăng nhập</label>
             <input
               required
+              autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin / quanly / staff / khach1"
+              placeholder="Nhập tên đăng nhập"
               className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -99,6 +100,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
             <input
               required
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Nhập mật khẩu"
@@ -155,40 +157,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
           </button>
         </form>
 
-        {/* Quick-fill demo accounts */}
-        <div className="border-t pt-4 space-y-2">
-          <p className="text-[11px] text-center font-semibold text-slate-400 uppercase">Chọn nhanh tài khoản mẫu</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => quickFill('admin', 'admin123')}
-              className="py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFill('quanly', 'quanly123')}
-              className="py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200"
-            >
-              Quản lý
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFill('staff', 'staff123')}
-              className="py-2 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
-            >
-              Nhân viên
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFill('khach1', 'khach123')}
-              className="py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-            >
-              Khách hàng
-            </button>
+        {/* Username quick-fill only in dev mode; never ship hardcoded passwords */}
+        {import.meta.env.DEV && (
+          <div className="border-t pt-4 space-y-2">
+            <p className="text-[11px] text-center font-semibold text-slate-400 uppercase">Chọn nhanh tên tài khoản (DEV)</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-semibold">
+              <button type="button" onClick={() => quickFill('admin')} className="py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">Admin</button>
+              <button type="button" onClick={() => quickFill('quanly')} className="py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200">Quản lý</button>
+              <button type="button" onClick={() => quickFill('staff')} className="py-2 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200">Nhân viên</button>
+              <button type="button" onClick={() => quickFill('khach1')} className="py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">Khách hàng</button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

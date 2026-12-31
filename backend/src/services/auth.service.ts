@@ -1,6 +1,8 @@
 import { getDbPool, sql } from '../config/database';
+import { ENV } from '../config/env';
 import { AppError } from '../utils/app-error';
 import { AuthUser, hashPassword, signToken, verifyPassword } from '../utils/auth.utils';
+import { rbacCache } from './rbac-cache.service';
 
 export class AuthService {
     async login(username: string, password: string) {
@@ -8,16 +10,31 @@ export class AuthService {
             throw new AppError(400, 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
         }
         const pool = await getDbPool();
-        const result = await pool.request()
-            .input('Username', sql.NVarChar(80), username.trim())
-            .query(`
-                SELECT id, username, password_hash AS passwordHash, full_name AS fullName,
-                       role_code AS role, customer_id AS customerId, is_active AS isActive
-                FROM dbo.Users
-                WHERE username = @Username
-            `);
+        let row: any = null;
+        try {
+            const result = await pool.request()
+                .input('Username', sql.NVarChar(80), username.trim())
+                .query(`
+                    SELECT id, username, password_hash AS passwordHash, full_name AS fullName,
+                           role_code AS role, customer_id AS customerId, is_active AS isActive,
+                           token_version AS tokenVersion
+                    FROM dbo.Users
+                    WHERE username = @Username
+                `);
+            row = result.recordset[0];
+        } catch {
+            const result = await pool.request()
+                .input('Username', sql.NVarChar(80), username.trim())
+                .query(`
+                    SELECT id, username, password_hash AS passwordHash, full_name AS fullName,
+                           role_code AS role, customer_id AS customerId, is_active AS isActive
+                    FROM dbo.Users
+                    WHERE username = @Username
+                `);
+            row = result.recordset[0];
+            if (row) row.tokenVersion = 1;
+        }
 
-        const row = result.recordset[0];
         if (!row || !row.isActive || !verifyPassword(password, row.passwordHash)) {
             throw new AppError(401, 'Sai tên đăng nhập hoặc mật khẩu');
         }
@@ -27,9 +44,30 @@ export class AuthService {
             username: row.username,
             fullName: row.fullName,
             role: row.role,
-            customerId: row.customerId || null
+            customerId: row.customerId || null,
+            tokenVersion: Number(row.tokenVersion ?? 1)
         };
-        return { token: signToken(user), user };
+        rbacCache.invalidateUser(user.id);
+        const permissions = await rbacCache.getUserPermissions(user.id);
+        return { token: signToken(user), user, permissions };
+    }
+
+    async getMe(userId: string) {
+        const live = await rbacCache.getLiveUser(userId);
+        if (!live || !live.isActive) {
+            throw new AppError(401, 'Tài khoản không tồn tại hoặc đã bị khóa');
+        }
+        const permissions = await rbacCache.getUserPermissions(userId);
+        return {
+            user: {
+                id: live.id,
+                username: live.username,
+                fullName: live.fullName,
+                role: live.role,
+                customerId: live.customerId
+            },
+            permissions
+        };
     }
 
     async registerCustomer(payload: {
@@ -61,6 +99,7 @@ export class AuthService {
             .input('Address', sql.NVarChar(255), address.trim())
             .execute('dbo.sp_UpsertCustomer');
 
+        // Always force role_code = 'customer' server-side (ignore any client-supplied role)
         await pool.request()
             .input('Id', sql.NVarChar(50), userId)
             .input('Username', sql.NVarChar(80), username.trim())
@@ -78,12 +117,18 @@ export class AuthService {
             username: username.trim(),
             fullName: fullName.trim(),
             role: 'customer',
-            customerId
+            customerId,
+            tokenVersion: 1
         };
-        return { token: signToken(user), user };
+        const permissions = await rbacCache.getUserPermissions(user.id);
+        return { token: signToken(user), user, permissions };
     }
 
     async ensureDefaultUsers() {
+        if (!ENV.SEED_DEMO_USERS) {
+            console.log('Bỏ qua tạo tài khoản demo mặc định (SEED_DEMO_USERS=false / production mode).');
+            return;
+        }
         try {
             const pool = await getDbPool();
             const tbl = await pool.request().query("SELECT OBJECT_ID(N'dbo.Users', N'U') AS id");
@@ -115,7 +160,7 @@ export class AuthService {
                         `);
                 }
             }
-            console.log('Đã kiểm tra tài khoản mặc định: admin / quanly / staff / khach1');
+            console.log('Đã kiểm tra tài khoản demo mặc định (chỉ dev): admin / quanly / staff / khach1');
         } catch (err: any) {
             console.warn('Chưa tạo được tài khoản mặc định:', err.message);
         }

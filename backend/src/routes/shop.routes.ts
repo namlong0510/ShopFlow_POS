@@ -1,35 +1,42 @@
-/* ==========================================================================
- * SHOPFLOW POS - CUSTOMER SELF-SERVICE & PURCHASE ROUTES (FILE THÊM MỚI)
- * Đặt vào: backend\src\routes\shop.routes.ts
- * Đăng ký trong server.ts:
- *   import shopRoutes from './routes/shop.routes';
- *   app.use('/api/shop', shopRoutes);
- * ========================================================================== */
 import { Router, Request, Response } from 'express';
 import { getDbPool, sql } from '../config/database';
-import { requireDbPermission } from '../middlewares/permission.middleware';
+import { requirePermission } from '../middlewares/permission.middleware';
 import { asyncHandler } from '../utils/async-handler';
 import { AppError } from '../utils/app-error';
 
 const router = Router();
 
-// Khách hàng xem danh sách mặt hàng & sản phẩm (public hoặc customer)
+// Khách hàng xem danh sách mặt hàng & sản phẩm (ẩn cost & stock ngay từ SQL Server)
 router.get(
     '/catalog',
     asyncHandler(async (req: Request, res: Response) => {
         const pool = await getDbPool();
-        const result = await pool.request()
-            .input('Search', sql.NVarChar(200), String(req.query.search || ''))
-            .input('Category', sql.NVarChar(100), String(req.query.category || ''))
-            .execute('dbo.sp_GetProducts');
-        res.json({ success: true, data: result.recordset.map(({ cost, stock, ...p }: any) => ({ ...p, inStock: stock > 0 })) });
+        const search = String(req.query.search || '');
+        const category = String(req.query.category || '');
+        try {
+            const result = await pool.request()
+                .input('Search', sql.NVarChar(200), search)
+                .input('Category', sql.NVarChar(100), category)
+                .execute('dbo.sp_GetCatalogForCustomer');
+            res.json({ success: true, data: result.recordset });
+        } catch {
+            // Fallback if sp_GetCatalogForCustomer has not been applied yet
+            const result = await pool.request()
+                .input('Search', sql.NVarChar(200), search)
+                .input('Category', sql.NVarChar(100), category)
+                .execute('dbo.sp_GetProducts');
+            res.json({
+                success: true,
+                data: result.recordset.map(({ cost, stock, ...p }: any) => ({ ...p, inStock: Number(stock) > 0 }))
+            });
+        }
     })
 );
 
 // Khách hàng tự xem các đơn hàng của CHÍNH MÌNH
 router.get(
     '/my-orders',
-    requireDbPermission('orders:read:self'),
+    requirePermission('orders:read:self'),
     asyncHandler(async (req: Request, res: Response) => {
         const customerId = req.user?.customerId;
         if (!customerId) throw new AppError(400, 'Tài khoản này chưa gắn với hồ sơ khách hàng');
@@ -50,7 +57,7 @@ router.get(
 // Khách hàng tự sửa địa chỉ / SĐT / họ tên của CHÍNH MÌNH
 router.put(
     '/my-profile',
-    requireDbPermission('customers:self'),
+    requirePermission('customers:self'),
     asyncHandler(async (req: Request, res: Response) => {
         const customerId = req.user?.customerId;
         if (!customerId) throw new AppError(400, 'Tài khoản chưa gắn với hồ sơ khách hàng');
@@ -74,7 +81,7 @@ router.put(
 // Khách hàng tự đặt mua hàng (transaction trừ kho + tạo đơn + cộng điểm)
 router.post(
     '/buy',
-    requireDbPermission('orders:create:self'),
+    requirePermission('orders:create:self'),
     asyncHandler(async (req: Request, res: Response) => {
         const customerId = req.user?.customerId;
         if (!customerId) throw new AppError(400, 'Tài khoản chưa gắn với hồ sơ khách hàng');
@@ -101,7 +108,7 @@ router.post(
                 }
                 const pRes = await new sql.Request(tx)
                     .input('Pid', sql.NVarChar(50), String(reqItem.productId))
-                    .query('SELECT id, name, price, stock FROM dbo.Products WHERE id = @Pid AND is_active = 1');
+                    .query('SELECT id, name, price, stock FROM dbo.Products WITH (UPDLOCK, ROWLOCK) WHERE id = @Pid AND is_active = 1');
                 const prod = pRes.recordset[0];
                 if (!prod) throw new AppError(404, `Không tìm thấy sản phẩm ${reqItem.productId}`);
                 if (prod.stock < qty) throw new AppError(400, `Sản phẩm "${prod.name}" chỉ còn ${prod.stock}`);

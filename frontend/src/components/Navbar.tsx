@@ -8,6 +8,7 @@ interface NavbarProps {
   onChangeTab: (tab: TabKey) => void;
   apiStatus: string;
   user: AuthUser;
+  permissions: string[];
   onLogout: () => void;
 }
 
@@ -18,18 +19,18 @@ const ROLE_LABELS: Record<UserRole, { label: string; color: string }> = {
   customer: { label: 'Khách hàng', color: 'bg-emerald-100 text-emerald-700' }
 };
 
-const TABS: Array<{ key: TabKey; label: string; roles: UserRole[] }> = [
-  { key: 'shop', label: 'Mua hàng', roles: ['customer'] },
-  { key: 'products', label: 'Mặt hàng & Kho', roles: ['admin', 'manager', 'staff'] },
-  { key: 'customers', label: 'Khách hàng', roles: ['admin', 'manager', 'staff'] },
-  { key: 'orders', label: 'Đơn hàng', roles: ['admin', 'manager', 'staff'] },
-  { key: 'reports', label: 'Báo cáo', roles: ['admin', 'manager'] },
-  { key: 'users', label: 'Nhân viên', roles: ['admin', 'manager'] },
-  { key: 'audit', label: 'Hệ thống', roles: ['admin'] }
+const TABS: Array<{ key: TabKey; label: string; requiredPermission: string }> = [
+  { key: 'shop', label: 'Mua hàng', requiredPermission: 'orders:create:self' },
+  { key: 'products', label: 'Mặt hàng & Kho', requiredPermission: 'inventory:read' },
+  { key: 'customers', label: 'Khách hàng', requiredPermission: 'customers:read' },
+  { key: 'orders', label: 'Đơn hàng', requiredPermission: 'orders:read' },
+  { key: 'reports', label: 'Báo cáo', requiredPermission: 'reports:read' },
+  { key: 'users', label: 'Nhân viên', requiredPermission: 'users:read' },
+  { key: 'audit', label: 'Hệ thống', requiredPermission: 'audit:read' }
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, onLogout }) => {
-  const allowedTabs = TABS.filter((t) => t.roles.includes(user.role));
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, permissions, onLogout }) => {
+  const allowedTabs = TABS.filter((t) => permissions.includes(t.requiredPermission));
   const roleMeta = ROLE_LABELS[user.role];
 
   return (

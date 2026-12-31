@@ -1,7 +1,8 @@
+import './config/env'; // Must be first so .env is loaded before any module reads process.env
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 
+import { ENV } from './config/env';
 import { getDbPool } from './config/database';
 import { attachUser } from './middlewares/auth.middleware';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
@@ -17,7 +18,6 @@ import paymentRoutes from './routes/payment.routes';
 import adminRoutes from './routes/admin.routes';
 import shopRoutes from './routes/shop.routes';
 import reportsRoutes from './routes/reports.routes';
-dotenv.config();
 
 const app = express();
 app.use(cors());
@@ -43,7 +43,6 @@ app.use('/api/customers', customerRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/payments', paymentRoutes);
-
 app.use('/api/admin', adminRoutes);
 app.use('/api/shop', shopRoutes);
 app.use('/api/reports', reportsRoutes);
@@ -52,10 +51,7 @@ app.use('/api/reports', reportsRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = parseInt(process.env.PORT || '8080', 10);
-app.listen(PORT, async () => {
-    console.log(`ShopFlow POS TypeScript Backend đang chạy tại http://localhost:${PORT}`);
+app.listen(ENV.PORT, async () => {
+    console.log(`ShopFlow POS TypeScript Backend đang chạy tại http://localhost:${ENV.PORT}`);
     await new AuthService().ensureDefaultUsers();
 });
-
-

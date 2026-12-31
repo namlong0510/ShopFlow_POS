@@ -14,6 +14,7 @@ export interface AuthUser {
 export interface AuthSession {
   token: string;
   user: AuthUser;
+  permissions?: string[];
 }
 
 export function getSession(): AuthSession | null {
@@ -35,6 +36,14 @@ export function setSession(session: AuthSession | null): void {
   }
 }
 
+export function hasPermission(session: AuthSession | null, code: string): boolean {
+  if (!session) return false;
+  if (Array.isArray(session.permissions) && session.permissions.length > 0) {
+    return session.permissions.includes(code);
+  }
+  return false;
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const session = getSession();
   const headers: Record<string, string> = {
@@ -53,6 +62,17 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   } catch {
     json = null;
   }
+
+  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/register') {
+    setSession(null);
+    window.dispatchEvent(new CustomEvent('shopflow:auth-expired'));
+    throw new Error(json?.error || 'Phiên đăng nhập đã hết hạn hoặc tài khoản đã bị khóa.');
+  }
+
+  if (res.status === 403) {
+    throw new Error(json?.error || 'Bạn không có quyền thực hiện thao tác này.');
+  }
+
   if (!res.ok) {
     throw new Error(json?.error || `HTTP ${res.status}: Không kết nối được API (${API_BASE})`);
   }

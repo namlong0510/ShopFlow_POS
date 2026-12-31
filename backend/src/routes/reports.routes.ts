@@ -1,13 +1,6 @@
-/* ==========================================================================
- * SHOPFLOW POS - REPORTS, PROFIT & CSV EXPORT ROUTES (FILE THÊM MỚI)
- * Đặt vào: C:\Users\Hi\OneDrive\shopflos-pos-fullstack\backend\src\routes\reports.routes.ts
- * Đăng ký trong backend\src\server.ts:
- *   import reportsRoutes from './routes/reports.routes';
- *   app.use('/api/reports', reportsRoutes);
- * ========================================================================== */
 import { Router, Request, Response } from 'express';
 import { getDbPool } from '../config/database';
-import { requireDbPermission } from '../middlewares/permission.middleware';
+import { requirePermission } from '../middlewares/permission.middleware';
 import { asyncHandler } from '../utils/async-handler';
 
 const router = Router();
@@ -15,7 +8,7 @@ const router = Router();
 // 1. Báo cáo Doanh thu, Giá vốn, Lợi nhuận gộp & Biên lợi nhuận (%)
 router.get(
     '/profit',
-    requireDbPermission('reports:read'),
+    requirePermission('reports:read'),
     asyncHandler(async (_req: Request, res: Response) => {
         const pool = await getDbPool();
         const result = await pool.request().query(`
@@ -55,7 +48,7 @@ router.get(
 // 2. Lịch sử biến động tồn kho (đọc từ dbo.InventoryMovements)
 router.get(
     '/inventory-movements',
-    requireDbPermission('inventory:read'),
+    requirePermission('inventory:read'),
     asyncHandler(async (_req: Request, res: Response) => {
         const pool = await getDbPool();
         const result = await pool.request().query(`
@@ -77,10 +70,10 @@ router.get(
     })
 );
 
-// 3. Xuất báo cáo đơn hàng dạng CSV (có BOM UTF-8 để mở Excel không lỗi font tiếng Việt)
+// 3. Xuất báo cáo đơn hàng dạng CSV (yêu cầu quyền reports:export)
 router.get(
     '/orders-csv',
-    requireDbPermission('reports:read'),
+    requirePermission('reports:export'),
     asyncHandler(async (_req: Request, res: Response) => {
         const pool = await getDbPool();
         const result = await pool.request().query(`
@@ -106,18 +99,27 @@ router.get(
     })
 );
 
-// Bán nhiều -> ít (gồm cả hàng chưa bán được)
-router.get('/product-sales', requireDbPermission('reports:read'), asyncHandler(async (_req, res) => {
-    const pool = await getDbPool();
-    const r = await pool.request().query(`
-        SELECT p.id, p.name, ISNULL(SUM(x.qty), 0) AS sold, ISNULL(SUM(x.qty * x.unit_price), 0) AS revenue
-        FROM dbo.Products p
-        LEFT JOIN (SELECT i.product_id, i.qty, i.unit_price FROM dbo.OrderItems i
-                   JOIN dbo.Orders o ON o.id = i.order_id WHERE o.status = N'Hoàn thành') x ON x.product_id = p.id
-        WHERE p.is_active = 1
-        GROUP BY p.id, p.name
-        ORDER BY sold DESC, p.name`);
-    res.json({ success: true, data: r.recordset });
-}));
+// 4. Bán nhiều -> ít (gồm cả hàng chưa bán được)
+router.get(
+    '/product-sales',
+    requirePermission('reports:read'),
+    asyncHandler(async (_req: Request, res: Response) => {
+        const pool = await getDbPool();
+        const r = await pool.request().query(`
+            SELECT p.id, p.name, ISNULL(SUM(x.qty), 0) AS sold, ISNULL(SUM(x.qty * x.unit_price), 0) AS revenue
+            FROM dbo.Products p
+            LEFT JOIN (
+                SELECT i.product_id, i.qty, i.unit_price
+                FROM dbo.OrderItems i
+                JOIN dbo.Orders o ON o.id = i.order_id
+                WHERE o.status = N'Hoàn thành'
+            ) x ON x.product_id = p.id
+            WHERE p.is_active = 1
+            GROUP BY p.id, p.name
+            ORDER BY sold DESC, p.name
+        `);
+        res.json({ success: true, data: r.recordset });
+    })
+);
 
 export default router;

@@ -1,21 +1,20 @@
-﻿import { Request, Response, NextFunction } from 'express';
-import { getDbPool, sql } from '../config/database';
+import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/app-error';
+import { rbacCache } from '../services/rbac-cache.service';
 
-export function requireDbPermission(permissionCode: string) {
+/**
+ * Authorizes a request against the live RolePermissions table (via RbacCacheService).
+ * Returns 401 when unauthenticated, 403 when authenticated without the required permission.
+ */
+export function requirePermission(permissionCode: string) {
     return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
         try {
             if (!req.user) {
                 return next(new AppError(401, 'Vui lòng đăng nhập để thực hiện thao tác này'));
             }
-            const pool = await getDbPool();
-            const result = await pool.request()
-                .input('UserId', sql.NVarChar(50), req.user.id)
-                .input('PermissionCode', sql.NVarChar(80), permissionCode)
-                .execute('dbo.sp_HasPermission');
-
-            if (!Boolean(result.recordset[0]?.isAllowed)) {
-                return next(new AppError(403, `Bị từ chối bởi SQL Server: thiếu quyền '${permissionCode}'`));
+            const allowed = await rbacCache.hasPermission(req.user.id, permissionCode);
+            if (!allowed) {
+                return next(new AppError(403, `Bị từ chối truy cập: thiếu quyền '${permissionCode}'`));
             }
             next();
         } catch (err) {
@@ -23,3 +22,29 @@ export function requireDbPermission(permissionCode: string) {
         }
     };
 }
+
+/**
+ * Allows access if the authenticated user possesses at least one of the listed permissions.
+ */
+export function requireAnyPermission(...permissionCodes: string[]) {
+    return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+        try {
+            if (!req.user) {
+                return next(new AppError(401, 'Vui lòng đăng nhập để thực hiện thao tác này'));
+            }
+            for (const code of permissionCodes) {
+                if (await rbacCache.hasPermission(req.user.id, code)) {
+                    return next();
+                }
+            }
+            return next(new AppError(403, `Bị từ chối truy cập: cần một trong các quyền [${permissionCodes.join(', ')}]`));
+        } catch (err) {
+            next(err);
+        }
+    };
+}
+
+/**
+ * Backward-compatible alias for existing imports.
+ */
+export const requireDbPermission = requirePermission;

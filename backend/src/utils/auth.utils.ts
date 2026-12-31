@@ -1,15 +1,27 @@
 import crypto from 'crypto';
+import { ENV } from '../config/env';
+
+export type UserRole = 'admin' | 'manager' | 'staff' | 'customer';
 
 export interface AuthUser {
     id: string;
     username: string;
     fullName: string;
-    role: 'admin' | 'manager' | 'staff' | 'customer';
+    role: UserRole;
     customerId?: string | null;
+    tokenVersion?: number;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'shopflow-dev-secret-change-me';
-const TOKEN_TTL_SECONDS = 60 * 60 * 12;
+export interface TokenPayload {
+    sub: string;
+    username: string;
+    fullName: string;
+    role: UserRole;
+    customerId: string | null;
+    ver: number;
+    iat: number;
+    exp: number;
+}
 
 export function hashPassword(password: string): string {
     const salt = crypto.randomBytes(16).toString('hex');
@@ -38,27 +50,31 @@ function b64urlDecode(str: string): string {
     return Buffer.from(padded + '='.repeat((4 - (padded.length % 4)) % 4), 'base64').toString('utf8');
 }
 
-export function signToken(user: AuthUser): string {
-    const header = b64urlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const now = Math.floor(Date.now() / 1000);
-    const body = b64urlEncode(
-        JSON.stringify({
-            sub: user.id,
-            username: user.username,
-            fullName: user.fullName,
-            role: user.role,
-            customerId: user.customerId || null,
-            iat: now,
-            exp: now + TOKEN_TTL_SECONDS
-        })
-    );
-    const sig = crypto
-        .createHmac('sha256', JWT_SECRET)
-        .update(`${header}.${body}`)
+function computeHmacSignature(data: string): string {
+    return crypto
+        .createHmac('sha256', ENV.JWT_SECRET)
+        .update(data)
         .digest('base64')
         .replace(/=/g, '')
         .replace(/\+/g, '-')
         .replace(/\//g, '_');
+}
+
+export function signToken(user: AuthUser): string {
+    const header = b64urlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const now = Math.floor(Date.now() / 1000);
+    const payload: TokenPayload = {
+        sub: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+        customerId: user.customerId || null,
+        ver: user.tokenVersion ?? 1,
+        iat: now,
+        exp: now + ENV.JWT_TTL_SECONDS
+    };
+    const body = b64urlEncode(JSON.stringify(payload));
+    const sig = computeHmacSignature(`${header}.${body}`);
     return `${header}.${body}.${sig}`;
 }
 
@@ -67,26 +83,32 @@ export function verifyToken(token?: string | null): AuthUser | null {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
 
-    const [header, body, sig] = parts;
-    const expected = crypto
-        .createHmac('sha256', JWT_SECRET)
-        .update(`${header}.${body}`)
-        .digest('base64')
-        .replace(/=/g, '')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_');
+    const [headerB64, bodyB64, sigB64] = parts;
+    const expectedB64 = computeHmacSignature(`${headerB64}.${bodyB64}`);
 
-    if (sig !== expected) return null;
+    const sigBuf = Buffer.from(sigB64);
+    const expectedBuf = Buffer.from(expectedB64);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+        return null;
+    }
 
     try {
-        const decoded = JSON.parse(b64urlDecode(body));
+        const header = JSON.parse(b64urlDecode(headerB64));
+        if (header?.alg !== 'HS256' || (header?.typ && header.typ !== 'JWT')) {
+            return null;
+        }
+
+        const decoded = JSON.parse(b64urlDecode(bodyB64)) as Partial<TokenPayload>;
+        if (!decoded.sub || !decoded.username || !decoded.role) return null;
         if (decoded.exp && decoded.exp < Math.floor(Date.now() / 1000)) return null;
+
         return {
             id: decoded.sub,
             username: decoded.username,
-            fullName: decoded.fullName,
+            fullName: decoded.fullName || decoded.username,
             role: decoded.role,
-            customerId: decoded.customerId || null
+            customerId: decoded.customerId || null,
+            tokenVersion: typeof decoded.ver === 'number' ? decoded.ver : 1
         };
     } catch {
         return null;
