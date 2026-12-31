@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { AuthUser, UserRole } from '../api/http';
 
 export type TabKey = 'products' | 'customers' | 'orders' | 'shop' | 'reports' | 'users' | 'audit';
@@ -10,6 +10,7 @@ interface NavbarProps {
   user: AuthUser;
   permissions: string[];
   onLogout: () => void;
+  onChangePassword: () => void;
 }
 
 const ROLE_LABELS: Record<UserRole, { label: string; color: string }> = {
@@ -29,7 +30,7 @@ const TABS: Array<{ key: TabKey; label: string; requiredPermission: string }> = 
   { key: 'audit', label: 'Hệ thống', requiredPermission: 'audit:read' }
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, permissions, onLogout }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatus, user, permissions, onLogout, onChangePassword }) => {
   const allowedTabs = TABS.filter((t) => permissions.includes(t.requiredPermission));
   const roleMeta = ROLE_LABELS[user.role];
 
@@ -60,6 +61,12 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onChangeTab, apiStatu
             {t.label}
           </button>
         ))}
+        <button
+          onClick={onChangePassword}
+          className="px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
+        >
+          Đổi mật khẩu
+        </button>
         <button
           onClick={onLogout}
           className="px-3.5 py-2 rounded-xl text-sm font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200"

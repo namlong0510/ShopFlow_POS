@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { apiRequest, AuthSession, setSession } from '../api/http';
 
 interface LoginPageProps {
@@ -6,13 +6,15 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const quickFill = (u: string) => {
@@ -20,13 +22,37 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
     setUsername(u);
     setPassword('');
     setError('');
+    setNotice('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
+      if (mode === 'reset') {
+        if (password.length < 6) {
+          throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự');
+        }
+        if (password !== confirmPassword) {
+          throw new Error('Mật khẩu xác nhận không khớp');
+        }
+        await apiRequest('/auth/reset-password-by-phone', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: username.trim(),
+            phone: phone.trim(),
+            newPassword: password
+          })
+        });
+        setNotice('Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.');
+        setMode('login');
+        setPassword('');
+        setConfirmPassword('');
+        return;
+      }
+
       const session =
         mode === 'login'
           ? await apiRequest<AuthSession>('/auth/login', {
@@ -46,7 +72,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
       setSession(session);
       onSuccess(session);
     } catch (err: any) {
-      setError(err.message || 'Đăng nhập thất bại');
+      setError(err.message || 'Thao tác thất bại');
     } finally {
       setLoading(false);
     }
@@ -61,25 +87,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
           </div>
           <h1 className="text-2xl font-bold text-slate-900 mt-3">ShopFlow POS</h1>
           <p className="text-xs text-slate-500 mt-1">
-            {mode === 'login' ? 'Đăng nhập theo phân quyền' : 'Đăng ký tài khoản Khách hàng'}
+            {mode === 'login'
+              ? 'Đăng nhập theo phân quyền'
+              : mode === 'register'
+                ? 'Đăng ký tài khoản Khách hàng'
+                : 'Lấy lại mật khẩu bằng SĐT (Khách hàng)'}
           </p>
         </div>
 
-        {/* Toggle Login / Register */}
-        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold">
+        <div className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
           <button
             type="button"
-            onClick={() => { setMode('login'); setError(''); }}
+            onClick={() => { setMode('login'); setError(''); setNotice(''); }}
             className={`py-2 rounded-lg transition ${mode === 'login' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500'}`}
           >
             Đăng nhập
           </button>
           <button
             type="button"
-            onClick={() => { setMode('register'); setError(''); setUsername(''); setPassword(''); }}
+            onClick={() => { setMode('register'); setError(''); setNotice(''); setUsername(''); setPassword(''); }}
             className={`py-2 rounded-lg transition ${mode === 'register' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500'}`}
           >
             Đăng ký khách
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('reset'); setError(''); setNotice(''); setPassword(''); setConfirmPassword(''); }}
+            className={`py-2 rounded-lg transition ${mode === 'reset' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-500'}`}
+          >
+            Quên MK?
           </button>
         </div>
 
@@ -95,18 +131,49 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
               className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
             />
           </div>
+
+          {mode === 'reset' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Số điện thoại đã đăng ký</label>
+              <input
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0901234567"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              {mode === 'reset' ? 'Mật khẩu mới (>= 6 ký tự)' : 'Mật khẩu'}
+            </label>
             <input
               required
               type="password"
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Nhập mật khẩu"
+              placeholder={mode === 'reset' ? 'Nhập mật khẩu mới' : 'Nhập mật khẩu'}
               className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
             />
           </div>
+
+          {mode === 'reset' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Xác nhận mật khẩu mới</label>
+              <input
+                required
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu mới"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          )}
 
           {mode === 'register' && (
             <>
@@ -144,21 +211,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
             </>
           )}
 
+          {notice && <p className="text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg">{notice}</p>}
           {error && <p className="text-xs font-medium text-rose-600 bg-rose-50 px-3 py-2 rounded-lg">{error}</p>}
 
           <button
             type="submit"
             disabled={loading}
             className={`w-full py-2.5 rounded-xl text-white font-bold text-sm transition ${
-              mode === 'login' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'
+              mode === 'login'
+                ? 'bg-indigo-600 hover:bg-indigo-700'
+                : mode === 'register'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-amber-600 hover:bg-amber-700'
             } disabled:opacity-60`}
           >
-            {loading ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản khách hàng'}
+            {loading
+              ? 'Đang xử lý...'
+              : mode === 'login'
+                ? 'Đăng nhập'
+                : mode === 'register'
+                  ? 'Tạo tài khoản khách hàng'
+                  : 'Đặt lại mật khẩu'}
           </button>
         </form>
 
-        {/* Username quick-fill only in dev mode; never ship hardcoded passwords */}
-        {import.meta.env.DEV && (
+        {import.meta.env.DEV && mode === 'login' && (
           <div className="border-t pt-4 space-y-2">
             <p className="text-[11px] text-center font-semibold text-slate-400 uppercase">Chọn nhanh tên tài khoản (DEV)</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-semibold">

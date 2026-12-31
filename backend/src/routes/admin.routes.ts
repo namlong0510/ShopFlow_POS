@@ -555,3 +555,51 @@ router.post(
 );
 
 export default router;
+router.patch(
+    '/users/:id/password',
+    requirePermission('users:update'),
+    asyncHandler(async (req: Request, res: Response) => {
+        const targetId = req.params.id;
+        const newPassword = String(req.body?.newPassword || '');
+        if (newPassword.length < 6) {
+            throw new AppError(400, 'Mật khẩu mới phải có ít nhất 6 ký tự');
+        }
+
+        const isAdmin = req.user!.role === 'admin';
+        const pool = await getDbPool();
+        const targetRes = await pool.request()
+            .input('Id', sql.NVarChar(50), targetId)
+            .query('SELECT id, username, role_code AS role FROM dbo.Users WHERE id = @Id');
+        const target = targetRes.recordset[0];
+        if (!target) throw new AppError(404, 'Không tìm thấy tài khoản');
+
+        if (!isAdmin && target.role !== 'staff') {
+            throw new AppError(403, 'Quản lý chỉ được đặt lại mật khẩu cho tài khoản nhân viên');
+        }
+
+        await pool.request()
+            .input('Id', sql.NVarChar(50), targetId)
+            .input('Hash', sql.NVarChar(255), hashPassword(newPassword))
+            .query(`
+                UPDATE dbo.Users
+                SET password_hash = @Hash,
+                    token_version = token_version + 1,
+                    updated_at = SYSUTCDATETIME()
+                WHERE id = @Id
+            `);
+
+        rbacCache.invalidateUser(targetId);
+
+        await logAudit({
+            actor: req.user!,
+            action: 'users:reset_password',
+            actionType: 'UPDATE',
+            resourceType: 'Users',
+            resourceId: targetId,
+            note: 'Đặt lại mật khẩu và thu hồi JWT cũ',
+            ipAddress: getIp(req)
+        });
+
+        res.json({ success: true, data: { id: targetId } });
+    })
+);

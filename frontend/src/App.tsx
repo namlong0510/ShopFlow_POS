@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { API_BASE, apiRequest, AuthSession, AuthUser, getSession, hasPermission, setSession } from './api/http';
 import { Navbar, TabKey } from './components/Navbar';
 import { LoginPage } from './pages/loginpage';
@@ -9,11 +9,13 @@ import { ProductsPage } from './pages/ProductsPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { AdminAuditPage } from './pages/adminauditpage';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 
 export default function App() {
   const [session, setAuthSession] = useState<AuthSession | null>(() => getSession());
   const [tab, setTab] = useState<TabKey>('products');
   const [apiStatus, setApiStatus] = useState('đang kiểm tra...');
+  const [showPwModal, setShowPwModal] = useState(false);
 
   useEffect(() => {
     fetch(`${API_BASE}/health`)
@@ -85,6 +87,7 @@ export default function App() {
         user={session.user}
         permissions={permissions}
         onLogout={handleLogout}
+        onChangePassword={() => setShowPwModal(true)}
       />
       <main className="max-w-6xl w-full mx-auto p-6 flex-1">
         {tab === 'shop' && hasPermission(session, 'orders:create:self') && <ShopPage />}
@@ -95,6 +98,12 @@ export default function App() {
         {tab === 'orders' && hasPermission(session, 'orders:read') && <OrdersPage />}
         {tab === 'audit' && hasPermission(session, 'audit:read') && <AdminAuditPage />}
       </main>
+      {showPwModal && (
+        <ChangePasswordModal
+          onClose={() => setShowPwModal(false)}
+          onSuccess={(s) => setAuthSession(s)}
+        />
+      )}
     </div>
   );
 }

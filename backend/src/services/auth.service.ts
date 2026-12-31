@@ -1,8 +1,9 @@
-import { getDbPool, sql } from '../config/database';
+﻿import { getDbPool, sql } from '../config/database';
 import { ENV } from '../config/env';
 import { AppError } from '../utils/app-error';
 import { AuthUser, hashPassword, signToken, verifyPassword } from '../utils/auth.utils';
 import { rbacCache } from './rbac-cache.service';
+import { logAudit } from './audit.service';
 
 export class AuthService {
     async login(username: string, password: string) {
@@ -99,7 +100,6 @@ export class AuthService {
             .input('Address', sql.NVarChar(255), address.trim())
             .execute('dbo.sp_UpsertCustomer');
 
-        // Always force role_code = 'customer' server-side (ignore any client-supplied role)
         await pool.request()
             .input('Id', sql.NVarChar(50), userId)
             .input('Username', sql.NVarChar(80), username.trim())
@@ -122,6 +122,136 @@ export class AuthService {
         };
         const permissions = await rbacCache.getUserPermissions(user.id);
         return { token: signToken(user), user, permissions };
+    }
+
+    async changePassword(userId: string, currentPassword: string, newPassword: string) {
+        if (!currentPassword || !newPassword) {
+            throw new AppError(400, 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới');
+        }
+        if (String(newPassword).length < 6) {
+            throw new AppError(400, 'Mật khẩu mới phải có ít nhất 6 ký tự');
+        }
+        if (currentPassword === newPassword) {
+            throw new AppError(400, 'Mật khẩu mới phải khác mật khẩu hiện tại');
+        }
+
+        const pool = await getDbPool();
+        const res = await pool.request()
+            .input('Id', sql.NVarChar(50), userId)
+            .query(`
+                SELECT id, username, password_hash AS passwordHash, full_name AS fullName,
+                       role_code AS role, customer_id AS customerId, is_active AS isActive,
+                       token_version AS tokenVersion
+                FROM dbo.Users
+                WHERE id = @Id
+            `);
+        const row = res.recordset[0];
+        if (!row || !row.isActive || !verifyPassword(currentPassword, row.passwordHash)) {
+            throw new AppError(400, 'Mật khẩu hiện tại không đúng');
+        }
+
+        const nextVersion = Number(row.tokenVersion ?? 1) + 1;
+        await pool.request()
+            .input('Id', sql.NVarChar(50), userId)
+            .input('Hash', sql.NVarChar(255), hashPassword(newPassword))
+            .input('Ver', sql.Int, nextVersion)
+            .query(`
+                UPDATE dbo.Users
+                SET password_hash = @Hash,
+                    token_version = @Ver,
+                    updated_at = SYSUTCDATETIME()
+                WHERE id = @Id
+            `);
+
+        rbacCache.invalidateUser(userId);
+        const user: AuthUser = {
+            id: row.id,
+            username: row.username,
+            fullName: row.fullName,
+            role: row.role,
+            customerId: row.customerId || null,
+            tokenVersion: nextVersion
+        };
+
+        await logAudit({
+            actor: user,
+            action: 'auth:change_password',
+            actionType: 'UPDATE',
+            resourceType: 'Users',
+            resourceId: userId,
+            note: 'Người dùng tự đổi mật khẩu và thu hồi JWT cũ'
+        });
+
+        const permissions = await rbacCache.getUserPermissions(userId);
+        return { token: signToken(user), user, permissions };
+    }
+
+    async resetPasswordByPhone(username: string, phone: string, newPassword: string) {
+        const cleanUser = String(username || '').trim();
+        const cleanPhone = String(phone || '').replace(/\D/g, '');
+        if (!cleanUser || !cleanPhone || !newPassword) {
+            throw new AppError(400, 'Vui lòng nhập tên đăng nhập, số điện thoại và mật khẩu mới');
+        }
+        if (String(newPassword).length < 6) {
+            throw new AppError(400, 'Mật khẩu mới phải có ít nhất 6 ký tự');
+        }
+
+        const pool = await getDbPool();
+        const res = await pool.request()
+            .input('Username', sql.NVarChar(80), cleanUser)
+            .query(`
+                SELECT u.id, u.username, u.full_name AS fullName, u.role_code AS role,
+                       u.is_active AS isActive, u.token_version AS tokenVersion,
+                       c.phone AS phone
+                FROM dbo.Users u
+                LEFT JOIN dbo.Customers c ON u.customer_id = c.id
+                WHERE u.username = @Username
+            `);
+
+        const row = res.recordset[0];
+        if (!row || !row.isActive) {
+            throw new AppError(404, 'Không tìm thấy tài khoản hoặc tài khoản đã bị khóa');
+        }
+        if (row.role !== 'customer') {
+            throw new AppError(403, 'Chức năng lấy lại mật khẩu bằng SĐT chỉ áp dụng cho khách hàng');
+        }
+
+        const storedPhone = String(row.phone || '').replace(/\D/g, '');
+        if (!storedPhone || storedPhone !== cleanPhone) {
+            throw new AppError(400, 'Số điện thoại không khớp với tài khoản');
+        }
+
+        const nextVersion = Number(row.tokenVersion ?? 1) + 1;
+        await pool.request()
+            .input('Id', sql.NVarChar(50), row.id)
+            .input('Hash', sql.NVarChar(255), hashPassword(newPassword))
+            .input('Ver', sql.Int, nextVersion)
+            .query(`
+                UPDATE dbo.Users
+                SET password_hash = @Hash,
+                    token_version = @Ver,
+                    updated_at = SYSUTCDATETIME()
+                WHERE id = @Id
+            `);
+
+        rbacCache.invalidateUser(row.id);
+
+        await logAudit({
+            actor: {
+                id: row.id,
+                username: row.username,
+                fullName: row.fullName,
+                role: row.role,
+                tokenVersion: nextVersion
+            },
+            action: 'auth:reset_password_phone',
+            actionType: 'UPDATE',
+            resourceType: 'Users',
+            resourceId: row.id,
+            note: 'Khách hàng đặt lại mật khẩu bằng SĐT và thu hồi JWT cũ'
+        });
+
+        return { reset: true, username: row.username };
     }
 
     async ensureDefaultUsers() {
